@@ -5,10 +5,17 @@ import ActionWidget from "./ActionWidget";
 import ColorLightWidget from "./ColorLightWidget";
 import EnergyFlowWidget from "./EnergyFlowWidget";
 
-function withExtras(snippet, { backgroundImage, col, row } = {}) {
-  let out = snippet;
-  if (col !== undefined && col !== null && col !== "") out += `\n        col: ${col}`;
-  if (row !== undefined && row !== null && row !== "") out += `\n        row: ${row}`;
+function withLayout(snippet, { cols, rows, col, row, backgroundImage } = {}) {
+  const w = cols ?? 10;
+  const h = rows ?? 10;
+  let out = `${snippet}\n        dimensions:\n          cols: ${w}\n          rows: ${h}`;
+  const hasCol = col !== undefined && col !== null && col !== "";
+  const hasRow = row !== undefined && row !== null && row !== "";
+  if (hasCol || hasRow) {
+    out += "\n        position:";
+    if (hasCol) out += `\n          col: ${col}`;
+    if (hasRow) out += `\n          row: ${row}`;
+  }
   if (backgroundImage) out += `\n        backgroundImage: ${backgroundImage}`;
   return out;
 }
@@ -19,7 +26,7 @@ export const WIDGET_REGISTRY = {
     component: ToggleWidget,
     defaultCols: 10,
     defaultRows: 10,
-    buildYamlSnippet: ({ entityId, name, icon, cols, rows, onColor, offColor, onImage, offImage, backgroundImage, col, row }) => {
+    buildYamlSnippet: ({ entityId, name, icon, cols, rows, col, row, onColor, offColor, onImage, offImage, backgroundImage }) => {
       const targetEntity = entityId || "light.living_room";
       const domain = targetEntity.includes(".") ? targetEntity.split(".")[0] : "light";
       let snippet = `      - type: toggle
@@ -28,13 +35,11 @@ export const WIDGET_REGISTRY = {
         icon: ${icon || "Power"}
         onColor: ${onColor || "amber"}
         offColor: ${offColor || "neutral"}
-        cols: ${cols}
-        rows: ${rows}
         domain: ${domain}
         service: toggle`;
       if (onImage) snippet += `\n        onImage: ${onImage}`;
       if (offImage) snippet += `\n        offImage: ${offImage}`;
-      return withExtras(snippet, { backgroundImage, col, row });
+      return withLayout(snippet, { cols, rows, col, row, backgroundImage });
     },
   },
   dimmer: {
@@ -42,30 +47,26 @@ export const WIDGET_REGISTRY = {
     component: DimmerWidget,
     defaultCols: 20,
     defaultRows: 10,
-    buildYamlSnippet: ({ entityId, name, icon, cols, rows, color, min, max, backgroundImage, col, row }) =>
-      withExtras(`      - type: dimmer
+    buildYamlSnippet: ({ entityId, name, icon, cols, rows, col, row, color, min, max, backgroundImage }) =>
+      withLayout(`      - type: dimmer
         entityId: ${entityId || "light.living_room"}
         name: ${name || "New Dimmer"}
         icon: ${icon || "SunDim"}
         color: ${color || "amber"}
         attribute: brightness
         min: ${min ?? 0}
-        max: ${max ?? 255}
-        cols: ${cols}
-        rows: ${rows}`, { backgroundImage, col, row }),
+        max: ${max ?? 255}`, { cols, rows, col, row, backgroundImage }),
   },
   rgb: {
     label: "Color Light (Wheel Popup)",
     component: ColorLightWidget,
     defaultCols: 10,
     defaultRows: 10,
-    buildYamlSnippet: ({ entityId, name, icon, cols, rows, backgroundImage, col, row }) =>
-      withExtras(`      - type: rgb
+    buildYamlSnippet: ({ entityId, name, icon, cols, rows, col, row, backgroundImage }) =>
+      withLayout(`      - type: rgb
         entityId: ${entityId || "light.maddies_light"}
         name: ${name || "Color Light"}
-        icon: ${icon || "Palette"}
-        cols: ${cols}
-        rows: ${rows}`, { backgroundImage, col, row }),
+        icon: ${icon || "Palette"}`, { cols, rows, col, row, backgroundImage }),
   },
   energy: {
     label: "Energy & Solar Flow",
@@ -77,6 +78,8 @@ export const WIDGET_REGISTRY = {
       name,
       cols,
       rows,
+      col,
+      row,
       energyInputEntity,
       energyOutputEntity,
       energySolarEntity,
@@ -94,12 +97,7 @@ export const WIDGET_REGISTRY = {
       if (energySolarEntity) lines.push("        solarEntity: " + energySolarEntity);
       if (energyBatteryLevelEntity) lines.push("        batteryLevelEntity: " + energyBatteryLevelEntity);
       if (energyBatteryPowerEntity) lines.push("        batteryPowerEntity: " + energyBatteryPowerEntity);
-      lines.push("        cols: " + (cols || 20));
-      lines.push("        rows: " + (rows || 20));
-      if (col !== undefined && col !== null && col !== "") lines.push("        col: " + col);
-      if (row !== undefined && row !== null && row !== "") lines.push("        row: " + row);
-      if (backgroundImage) lines.push("        backgroundImage: " + backgroundImage);
-      return lines.join("\n");
+      return withLayout(lines.join("\n"), { cols: cols || 20, rows: rows || 20, col, row, backgroundImage });
     },
   },
   status: {
@@ -107,14 +105,12 @@ export const WIDGET_REGISTRY = {
     component: StatusWidget,
     defaultCols: 10,
     defaultRows: 10,
-    buildYamlSnippet: ({ entityId, name, icon, cols, rows, color, backgroundImage, col, row }) =>
-      withExtras(`      - type: status
+    buildYamlSnippet: ({ entityId, name, icon, cols, rows, col, row, color, backgroundImage }) =>
+      withLayout(`      - type: status
         entityId: ${entityId || "sensor.temperature"}
         name: ${name || "New Status"}
         icon: ${icon || "Thermometer"}
         defaultColor: ${color || "sky"}
-        cols: ${cols}
-        rows: ${rows}
         ranges:
           - below: 60
             color: cyan
@@ -122,25 +118,23 @@ export const WIDGET_REGISTRY = {
             max: 75
             color: emerald
           - above: 75
-            color: rose`, { backgroundImage, col, row }),
+            color: rose`, { cols, rows, col, row, backgroundImage }),
   },
   action: {
     label: "Action (Static Push Button)",
     component: ActionWidget,
     defaultCols: 10,
     defaultRows: 10,
-    buildYamlSnippet: ({ entityId, name, icon, cols, rows, color, subtitle, domain, service, backgroundImage, col, row }) =>
-      withExtras(`      - type: action
+    buildYamlSnippet: ({ entityId, name, icon, cols, rows, col, row, color, subtitle, domain, service, backgroundImage }) =>
+      withLayout(`      - type: action
         name: ${name || "Run Action"}
         subtitle: ${subtitle || "Trigger"}
         icon: ${icon || "Zap"}
         color: ${color || "violet"}
-        cols: ${cols}
-        rows: ${rows}
         domain: ${domain || "scene"}
         service: ${service || "turn_on"}
         serviceData:
-          entity_id: ${entityId || "scene.movie_night"}`, { backgroundImage, col, row }),
+          entity_id: ${entityId || "scene.movie_night"}`, { cols, rows, col, row, backgroundImage }),
   },
 };
 

@@ -7,7 +7,7 @@ export default function GridOverlay({ cols = 60, rows = 40, onSelectCell }) {
   return (
     <div
       style={{
-        gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+        gridTemplateColumns: `repeat(${cols}, 0.85rem)`,
         gridTemplateRows: `repeat(${rows}, 0.72rem)`,
       }}
       className="absolute inset-0 z-30 grid gap-1.5 pointer-events-auto"

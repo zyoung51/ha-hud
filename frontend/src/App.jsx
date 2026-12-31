@@ -188,10 +188,14 @@ export default function App() {
       .replace(/^-|-$/g, "");
     const bgLine = newPanelImage ? `
     backgroundImage: ${newPanelImage}` : "";
+    const colsLine = newPanelMaxCols !== "" ? `
+    maxCols: ${Number(newPanelMaxCols)}` : "";
+    const rowsLine = newPanelMaxRows !== "" ? `
+    maxRows: ${Number(newPanelMaxRows)}` : "";
     const block = `
   - id: ${id || "panel"}
     label: ${newPanelLabel.trim()}
-    icon: ${newPanelIcon || "LayoutGrid"}${bgLine}
+    icon: ${newPanelIcon || "LayoutGrid"}${bgLine}${colsLine}${rowsLine}
     tiles: []
 `;
     if (rawYaml.includes("\nalerts:")) {
@@ -203,6 +207,8 @@ ${block}`);
     }
     setNewPanelLabel("");
     setNewPanelImage("");
+    setNewPanelMaxCols("");
+    setNewPanelMaxRows("");
   };
 
   const handleAddTileSnippet = () => {
@@ -307,7 +313,7 @@ ${block}`);
   return (
     <div
       style={
-        currentPanel?.backgroundImage
+        currentPanel?.backgroundImage && !currentPanel?.maxCols && !currentPanel?.maxRows
           ? {
               backgroundImage: `linear-gradient(to bottom, rgba(10, 10, 12, 0.55), rgba(10, 10, 12, 0.78)), url('/api/images/files/${currentPanel.backgroundImage}')`,
               backgroundSize: "cover",
@@ -316,7 +322,7 @@ ${block}`);
             }
           : undefined
       }
-      className="min-h-screen bg-neutral-950 text-neutral-100 pb-24 flex flex-col"
+      className="min-h-screen bg-black text-neutral-100 pb-24 flex flex-col"
     >
       {/* Top Status & Live Alert Banners */}
       <header className="px-4 pt-3 pb-1 flex flex-col gap-2">
@@ -599,15 +605,41 @@ ${block}`);
             />
           </div>
         ) : (
-          <div className="relative">
-            <div style={{ gridTemplateColumns: currentPanel?.maxCols ? `repeat(${Math.max(1, Math.round(Number(currentPanel.maxCols)))}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(0.85rem, 1fr))", gridAutoRows: "0.72rem", ...(currentPanel?.maxRows ? { gridTemplateRows: `repeat(${Math.max(1, Math.round(Number(currentPanel.maxRows)))}, 0.72rem)` } : {}) }} ref={gridRef} className="grid gap-1.5 grid-flow-dense">
+          <div
+              style={
+                currentPanel?.maxCols || currentPanel?.maxRows
+                  ? {
+                      width: currentPanel?.maxCols ? `calc(${Math.max(1, Math.round(Number(currentPanel.maxCols)))} * 0.85rem + ${Math.max(0, Math.round(Number(currentPanel.maxCols)) - 1)} * 0.375rem)` : undefined,
+                      height: currentPanel?.maxRows ? `calc(${Math.max(1, Math.round(Number(currentPanel.maxRows)))} * 0.72rem + ${Math.max(0, Math.round(Number(currentPanel.maxRows)) - 1)} * 0.375rem)` : undefined,
+                      ...(currentPanel?.backgroundImage
+                        ? {
+                            backgroundImage: `url('/api/images/files/${currentPanel.backgroundImage}')`,
+                            backgroundSize: "contain",
+                            backgroundPosition: "center",
+                            backgroundRepeat: "no-repeat",
+                          }
+                        : {}),
+                    }
+                  : undefined
+              }
+              className="relative overflow-hidden bg-black"
+            >
+            <div style={{ gridTemplateColumns: currentPanel?.maxCols ? `repeat(${Math.max(1, Math.round(Number(currentPanel.maxCols)))}, 0.85rem)` : "repeat(auto-fill, minmax(0.85rem, 1fr))", gridAutoRows: "0.72rem", ...(currentPanel?.maxRows ? { gridTemplateRows: `repeat(${Math.max(1, Math.round(Number(currentPanel.maxRows)))}, 0.72rem)` } : {}) }} ref={gridRef} className="grid gap-1.5 grid-flow-dense">
             {(currentPanel?.tiles || []).map((tile, idx) => {
               const widgetMeta = resolveWidget(tile.type);
               const WidgetComponent = widgetMeta.component;
               const entity = tile.entityId ? entities[tile.entityId] : undefined;
               const spanStyle = {
-                gridColumn: tile.col != null && tile.col !== "" ? `${Math.max(0, Math.round(Number(tile.col))) + 1} / span ${Math.max(1, Math.round(Number(tile.cols || 10)))}` : `span ${Math.max(1, Math.round(Number(tile.cols || 10)))}`,
-                gridRow: tile.row != null && tile.row !== "" ? `${Math.max(0, Math.round(Number(tile.row))) + 1} / span ${Math.max(1, Math.round(Number(tile.rows || 10)))}` : `span ${Math.max(1, Math.round(Number(tile.rows || 10)))}`,
+                gridColumn: (() => {
+                  const c = tile.position?.col ?? tile.col;
+                  const w = Math.max(1, Math.round(Number(tile.dimensions?.cols ?? tile.cols ?? 10)));
+                  return c != null && c !== "" ? `${Math.max(0, Math.round(Number(c))) + 1} / span ${w}` : `span ${w}`;
+                })(),
+                gridRow: (() => {
+                  const r = tile.position?.row ?? tile.row;
+                  const h = Math.max(1, Math.round(Number(tile.dimensions?.rows ?? tile.rows ?? 10)));
+                  return r != null && r !== "" ? `${Math.max(0, Math.round(Number(r))) + 1} / span ${h}` : `span ${h}`;
+                })(),
                 ...(tile.backgroundImage
                   ? {
                       backgroundImage: `linear-gradient(to bottom, rgba(15, 18, 22, 0.42), rgba(12, 14, 18, 0.85)), url('/api/images/files/${tile.backgroundImage}')`,
