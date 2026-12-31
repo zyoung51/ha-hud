@@ -1,0 +1,15 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: ha-hud
+  namespace: home-assistant
+spec:
+  entryPoints:
+    - web
+    - websecure
+  routes:
+    - match: Host(`ha-hud.zyoung51.local`)
+      kind: Rule
+      services:
+        - name: ha-hud-service
+          port: 8000

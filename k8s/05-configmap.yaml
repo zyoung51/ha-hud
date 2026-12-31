@@ -1,0 +1,96 @@
+apiVersion: v1
+data:
+  dashboard.yaml: |
+    panels:
+      - id: main
+        label: Main
+        icon: Home
+        tiles:
+          - entityId: light.living_room
+            name: Living Room
+            icon: Lamp
+            color: amber
+            cols: 2
+            rows: 1
+            domain: light
+            service: toggle
+
+          - entityId: switch.porch_light
+            name: Porch Light
+            icon: Lightbulb
+            color: sky
+            cols: 1
+            rows: 1
+            domain: switch
+            service: toggle
+
+          - entityId: lock.front_door
+            name: Front Door
+            icon: Lock
+            color: emerald
+            cols: 1
+            rows: 1
+            domain: lock
+            service: toggle
+
+          - entityId: binary_sensor.motion_hallway
+            name: Hallway Motion
+            icon: Activity
+            color: rose
+            cols: 2
+            rows: 2
+
+      - id: lights
+        label: Lights
+        icon: Lightbulb
+        tiles:
+          - entityId: light.living_room
+            name: Living Room
+            icon: Sofa
+            color: amber
+            cols: 2
+            rows: 1
+            domain: light
+            service: toggle
+
+          - entityId: light.kitchen
+            name: Kitchen
+            icon: Utensils
+            color: orange
+            cols: 1
+            rows: 1
+            domain: light
+            service: toggle
+
+          - entityId: light.bedroom
+            name: Bedroom
+            icon: Bed
+            color: violet
+            cols: 1
+            rows: 1
+            domain: light
+            service: toggle
+
+      - id: security
+        label: Security
+        icon: Shield
+        tiles:
+          - entityId: alarm_control_panel.home
+            name: Home Alarm
+            icon: ShieldAlert
+            color: rose
+            cols: 2
+            rows: 2
+            domain: alarm_control_panel
+            service: alarm_arm_home
+
+          - entityId: binary_sensor.front_door
+            name: Front Door Sensor
+            icon: DoorOpen
+            color: emerald
+            cols: 2
+            rows: 1
+kind: ConfigMap
+metadata:
+  name: ha-hud-config
+  namespace: home-assistant

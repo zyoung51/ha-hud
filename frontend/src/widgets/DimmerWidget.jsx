@@ -1,0 +1,116 @@
+import { useState, useEffect, useRef } from "react";
+import * as Icons from "lucide-react";
+
+const GRADIENT_STYLES = {
+  amber:   { fill: "rgba(245, 158, 11, 0.32)", border: "border-amber-400/50",   iconBg: "bg-amber-400/20 text-amber-300" },
+  emerald: { fill: "rgba(16, 185, 129, 0.32)", border: "border-emerald-400/50", iconBg: "bg-emerald-400/20 text-emerald-300" },
+  sky:     { fill: "rgba(14, 165, 233, 0.32)", border: "border-sky-400/50",     iconBg: "bg-sky-400/20 text-sky-300" },
+  violet:  { fill: "rgba(139, 92, 246, 0.32)", border: "border-violet-400/50",  iconBg: "bg-violet-400/20 text-violet-300" },
+  rose:    { fill: "rgba(244, 63, 94, 0.32)",  border: "border-rose-400/50",    iconBg: "bg-rose-400/20 text-rose-300" },
+  cyan:    { fill: "rgba(6, 182, 212, 0.32)",   border: "border-cyan-400/50",    iconBg: "bg-cyan-400/20 text-cyan-300" },
+};
+
+export default function DimmerWidget({ tile, entity, callService, spanStyle }) {
+  const attrName = tile.attribute || "brightness";
+  const min = Number(tile.min ?? 0);
+  const max = Number(tile.max ?? 255);
+
+  const isOn = entity?.state === "on";
+  const rawAttr = entity?.attributes?.[attrName];
+  const entityVal = isOn ? Number(rawAttr ?? max) : min;
+
+  const [localVal, setLocalVal] = useState(entityVal);
+  const [dragging, setDragging] = useState(false);
+  const lockUntilRef = useRef(0);
+
+  useEffect(() => {
+    if (!dragging && Date.now() >= lockUntilRef.current) {
+      setLocalVal(entityVal);
+    }
+  }, [entityVal, dragging]);
+
+  const style = GRADIENT_STYLES[tile.color || "amber"] || GRADIENT_STYLES.amber;
+  const IconComponent = Icons[tile.icon] || Icons.SunDim;
+  const domain = tile.domain || (tile.entityId?.includes(".") ? tile.entityId.split(".")[0] : "light");
+
+  const pct = Math.max(0, Math.min(100, Math.round(((localVal - min) / (max - min || 1)) * 100)));
+  const active = localVal > min;
+
+  const commitValue = (val) => {
+    const num = Number(val);
+    setLocalVal(num);
+    setDragging(false);
+    lockUntilRef.current = Date.now() + 1800;
+
+    if (!tile.entityId) return;
+    if (num <= min) {
+      callService(domain, "turn_off", { entity_id: tile.entityId });
+    } else {
+      callService(domain, "turn_on", {
+        entity_id: tile.entityId,
+        [attrName]: num,
+      });
+    }
+  };
+
+  const handleToggleIcon = (e) => {
+    e.stopPropagation();
+    if (!tile.entityId) return;
+    const nextVal = active ? min : max;
+    setLocalVal(nextVal);
+    lockUntilRef.current = Date.now() + 1800;
+    callService(domain, active ? "turn_off" : "turn_on", { entity_id: tile.entityId });
+  };
+
+  return (
+    <div
+      style={{
+        ...spanStyle,
+        backgroundImage: spanStyle?.backgroundImage
+          ? `${spanStyle.backgroundImage}, linear-gradient(to right, ${style.fill} ${pct}%, transparent ${pct}%)`
+          : `linear-gradient(to right, ${style.fill} ${pct}%, rgba(23, 23, 23, 0.92) ${pct}%)`,
+      }}
+      className={`p-4 rounded-2xl text-left flex flex-col justify-between min-h-0 h-full border transition-colors relative overflow-hidden select-none ${
+        active ? style.border : "border-neutral-800"
+      }`}
+    >
+      <div className="flex justify-between items-start w-full gap-2 z-10">
+        <span className="font-medium text-base leading-snug text-neutral-100 drop-shadow">
+          {tile.name}
+        </span>
+        <button
+          type="button"
+          onClick={handleToggleIcon}
+          className={`p-2 rounded-xl shrink-0 cursor-pointer transition-transform active:scale-90 ${
+            active ? style.iconBg : "bg-neutral-800 text-neutral-400"
+          }`}
+          title="Toggle on/off"
+        >
+          <IconComponent className="w-5 h-5" />
+        </button>
+      </div>
+
+      <div className="w-full mt-3 z-10 flex flex-col gap-1.5">
+        <div className="flex items-center justify-between text-xs font-semibold">
+          <span className="uppercase tracking-wider text-neutral-200 drop-shadow">
+            {active ? `${pct}%` : "off"}
+          </span>
+        </div>
+        <input
+          type="range"
+          min={min}
+          max={max}
+          value={localVal}
+          onPointerDown={() => setDragging(true)}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            setLocalVal(v);
+          }}
+          onPointerUp={(e) => commitValue(e.target.value)}
+          onKeyUp={(e) => commitValue(e.target.value)}
+          className="w-full h-3 rounded-lg cursor-pointer accent-amber-400"
+        />
+      </div>
+    </div>
+  );
+}

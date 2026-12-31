@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ha-hud-config-pvc
+  namespace: home-assistant
+spec:
+  storageClassName: "zfs-san-rwx-retain"
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

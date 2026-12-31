@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ha-hud
+  namespace: home-assistant
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ha-hud
+  template:
+    metadata:
+      labels:
+        app: ha-hud
+    spec:
+      containers:
+        - name: ha-hud
+          image: 192.168.1.105:5000/ha-hud:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: ha-hud-secret
+          env:
+            - name: DASHBOARD_CONFIG_PATH
+              value: "/app/config/dashboard.yaml"
+          volumeMounts:
+            - name: config-storage
+              mountPath: /app/config
+      volumes:
+        - name: config-storage
+          persistentVolumeClaim:
+            claimName: ha-hud-config-pvc

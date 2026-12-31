@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ha-hud
+  namespace: home-assistant
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ha-hud
+  template:
+    metadata:
+      labels:
+        app: ha-hud
+    spec:
+      containers:
+        - name: ha-hud
+          image: 192.168.1.105:5000/ha-hud:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: ha-hud-secret
+          volumeMounts:
+            - name: config-volume
+              mountPath: /app/config
+      volumes:
+        - name: config-volume
+          configMap:
+            name: ha-hud-config
