@@ -142,6 +142,33 @@ export default function App() {
   }, []);
 
   const callService = async (domain, service, payload) => {
+    const ids = Array.isArray(payload?.entity_id)
+      ? payload.entity_id
+      : payload?.entity_id
+      ? [payload.entity_id]
+      : [];
+
+    if (ids.length > 0 && ["turn_on", "turn_off", "toggle"].includes(service)) {
+      setEntities((prev) => {
+        const next = { ...prev };
+        for (const id of ids) {
+          const cur = prev[id] || { entity_id: id, state: "off", attributes: {} };
+          const wasOn = ["on", "open", "unlocked", "home", "active"].includes(cur.state);
+          const nextOn = service === "turn_on" ? true : service === "turn_off" ? false : !wasOn;
+          const nextAttrs = { ...(cur.attributes || {}) };
+          if (payload.brightness !== undefined) nextAttrs.brightness = Number(payload.brightness);
+          else if (nextOn && nextAttrs.brightness === undefined) nextAttrs.brightness = 255;
+          if (payload.rgb_color !== undefined) nextAttrs.rgb_color = payload.rgb_color;
+          next[id] = {
+            ...cur,
+            state: nextOn ? "on" : "off",
+            attributes: nextAttrs,
+          };
+        }
+        return next;
+      });
+    }
+
     await fetch(`/api/service/${domain}/${service}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

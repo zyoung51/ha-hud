@@ -24,6 +24,13 @@ export default function DimmerWidget({ tile, entity, callService, spanStyle }) {
   const lockUntilRef = useRef(0);
 
   useEffect(() => {
+    if (!dragging) {
+      lockUntilRef.current = 0;
+      setLocalVal(entityVal);
+    }
+  }, [entity?.state]);
+
+  useEffect(() => {
     if (!dragging && Date.now() >= lockUntilRef.current) {
       setLocalVal(entityVal);
     }
