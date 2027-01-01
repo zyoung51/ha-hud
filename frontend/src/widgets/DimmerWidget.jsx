@@ -41,6 +41,9 @@ export default function DimmerWidget({ tile, entity, callService, spanStyle }) {
 
   const style = GRADIENT_STYLES[tile.color || "amber"] || GRADIENT_STYLES.amber;
   const IconComponent = Icons[tile.icon] || Icons.SunDim;
+  const w = Number(tile.dimensions?.cols ?? tile.cols ?? 20);
+  const h = Number(tile.dimensions?.rows ?? tile.rows ?? 10);
+  const compact = w < 7 || h < 7;
   const domain = tile.domain || (tile.entityId?.includes(".") ? tile.entityId.split(".")[0] : "light");
 
   const pct = Math.max(0, Math.min(100, Math.round(((localVal - min) / (max - min || 1)) * 100)));
@@ -80,24 +83,15 @@ export default function DimmerWidget({ tile, entity, callService, spanStyle }) {
 
   const handlePointerMove = (e) => {
     if (!dragging) return;
-    if (Math.abs(e.clientX - startXRef.current) > 5) {
-      movedRef.current = true;
-    }
-    if (movedRef.current) {
-      setLocalVal(valFromClientX(e.clientX));
-    }
+    if (Math.abs(e.clientX - startXRef.current) > 5) movedRef.current = true;
+    if (movedRef.current) setLocalVal(valFromClientX(e.clientX));
   };
 
   const handlePointerUp = (e) => {
     if (!dragging) return;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    if (movedRef.current) {
-      commitValue(valFromClientX(e.clientX));
-    } else {
-      commitValue(active ? min : max);
-    }
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (movedRef.current) commitValue(valFromClientX(e.clientX));
+    else commitValue(active ? min : max);
   };
 
   const handleToggleIcon = (e) => {
@@ -112,49 +106,59 @@ export default function DimmerWidget({ tile, entity, callService, spanStyle }) {
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={() => setDragging(false)}
+      title={`${tile.name} (${active ? pct + "%" : "off"})`}
       style={{
         ...spanStyle,
         backgroundImage: spanStyle?.backgroundImage
           ? `${spanStyle.backgroundImage}, linear-gradient(to right, ${style.fill} ${pct}%, transparent ${pct}%)`
           : `linear-gradient(to right, ${style.fill} ${pct}%, rgba(23, 23, 23, 0.92) ${pct}%)`,
       }}
-      className={`p-4 rounded-2xl text-left flex flex-col justify-between min-h-0 h-full border transition-colors relative overflow-hidden select-none touch-none cursor-ew-resize ${
+      className={`${compact ? "p-1 rounded-xl items-center justify-center" : "p-4 rounded-2xl text-left justify-between"} flex flex-col min-h-0 h-full border transition-colors relative overflow-hidden select-none touch-none cursor-ew-resize ${
         active ? style.border : "border-neutral-800"
       }`}
     >
-      <div className="flex justify-between items-start w-full gap-2 z-10 pointer-events-none">
-        <span className="font-medium text-base leading-snug text-neutral-100 drop-shadow truncate">
-          {tile.name}
-        </span>
-        <button
-          type="button"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={handleToggleIcon}
-          className={`p-2 rounded-xl shrink-0 cursor-pointer pointer-events-auto transition-transform active:scale-90 ${
-            active ? style.iconBg : "bg-neutral-800 text-neutral-400"
-          }`}
-          title="Toggle on/off"
-        >
-          <IconComponent className="w-5 h-5" />
-        </button>
-      </div>
+      {compact ? (
+        <div className="flex flex-col items-center justify-center gap-0.5 z-10 pointer-events-none leading-none">
+          <IconComponent className={`w-4 h-4 ${active ? "text-amber-300" : "text-neutral-400"}`} />
+          <span className="text-[10px] font-bold text-neutral-100 drop-shadow">{active ? `${pct}%` : "off"}</span>
+        </div>
+      ) : (
+        <>
+          <div className="flex justify-between items-start w-full gap-2 z-10 pointer-events-none">
+            <span className="font-medium text-base leading-snug text-neutral-100 drop-shadow truncate">
+              {tile.name}
+            </span>
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={handleToggleIcon}
+              className={`p-2 rounded-xl shrink-0 cursor-pointer pointer-events-auto transition-transform active:scale-90 ${
+                active ? style.iconBg : "bg-neutral-800 text-neutral-400"
+              }`}
+              title="Toggle on/off"
+            >
+              <IconComponent className="w-5 h-5" />
+            </button>
+          </div>
 
-      <div className="w-full mt-2 z-10 flex flex-col gap-1.5 pointer-events-none">
-        <div className="flex items-center justify-between text-xs font-semibold">
-          <span className="uppercase tracking-wider text-neutral-200 drop-shadow">
-            {active ? `${pct}%` : "off"}
-          </span>
-          <span className="text-[10px] uppercase tracking-wider text-neutral-400">
-            {dragging ? "Release to set" : "Tap or slide"}
-          </span>
-        </div>
-        <div className="w-full h-1.5 bg-neutral-800/90 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-amber-400/90 rounded-full transition-all duration-75"
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-      </div>
+          <div className="w-full mt-2 z-10 flex flex-col gap-1.5 pointer-events-none">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="uppercase tracking-wider text-neutral-200 drop-shadow">
+                {active ? `${pct}%` : "off"}
+              </span>
+              <span className="text-[10px] uppercase tracking-wider text-neutral-400">
+                {dragging ? "Release to set" : "Tap or slide"}
+              </span>
+            </div>
+            <div className="w-full h-1.5 bg-neutral-800/90 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-amber-400/90 rounded-full transition-all duration-75"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

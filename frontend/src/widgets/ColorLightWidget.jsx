@@ -59,6 +59,9 @@ export default function ColorLightWidget({ tile, entity, callService, spanStyle 
   }, [brightness]);
 
   const IconComponent = Icons[tile.icon] || Icons.Palette;
+  const w = Number(tile.dimensions?.cols ?? tile.cols ?? 10);
+  const h = Number(tile.dimensions?.rows ?? tile.rows ?? 10);
+  const compact = w < 7 || h < 7;
   const domain = tile.domain || (tile.entityId?.includes(".") ? tile.entityId.split(".")[0] : "light");
 
   const sendRgb = (nextRgb) => {
@@ -114,38 +117,41 @@ export default function ColorLightWidget({ tile, entity, callService, spanStyle 
     <>
       <div
         onClick={() => setOpen(true)}
+        title={`${tile.name} (${isOn ? pct + "%" : "off"})`}
         style={{
           ...spanStyle,
           backgroundColor: isOn ? `${hex}26` : "#171717",
           borderColor: isOn ? `${hex}80` : "#262626",
         }}
-        className="p-4 rounded-2xl text-left flex flex-col justify-between min-h-0 h-full border cursor-pointer transition-all active:scale-95 hover:brightness-110"
+        className={`${compact ? "p-1 rounded-xl items-center justify-center" : "p-4 rounded-2xl text-left justify-between"} flex flex-col min-h-0 h-full border cursor-pointer transition-all active:scale-95 hover:brightness-110`}
       >
-        <div className="flex justify-between items-start w-full gap-2">
-          <span className="font-medium text-base leading-snug text-neutral-100">{tile.name}</span>
-          <button
-            type="button"
-            onClick={handleQuickToggle}
-            style={{
-              backgroundColor: isOn ? `${hex}33` : "#262626",
-              color: isOn ? hex : "#a3a3a3",
-            }}
-            className="p-2 rounded-xl shrink-0 cursor-pointer hover:brightness-125"
-            title="Toggle power"
-          >
-            <IconComponent className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="flex items-center justify-between w-full mt-3">
-          <span className="text-xs uppercase tracking-wider font-semibold text-neutral-200">
-            {isOn ? `${pct}%` : "off"}
-          </span>
+        {compact ? (
           <span
-            className="w-4 h-4 rounded-full border border-white/30"
-            style={{ backgroundColor: isOn ? hex : "#404040" }}
-          />
-        </div>
+            style={{ backgroundColor: isOn ? `${hex}33` : "#262626", color: isOn ? hex : "#a3a3a3" }}
+            className="p-1.5 rounded-lg"
+          >
+            <IconComponent className="w-4 h-4" />
+          </span>
+        ) : (
+          <>
+            <div className="flex justify-between items-start w-full gap-2">
+              <span className="font-medium text-base leading-snug text-neutral-100">{tile.name}</span>
+              <button
+                type="button"
+                onClick={handleQuickToggle}
+                style={{ backgroundColor: isOn ? `${hex}33` : "#262626", color: isOn ? hex : "#a3a3a3" }}
+                className="p-2 rounded-xl shrink-0 cursor-pointer hover:brightness-125"
+                title="Toggle power"
+              >
+                <IconComponent className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex items-center justify-between w-full mt-3">
+              <span className="text-xs uppercase tracking-wider font-semibold text-neutral-200">{isOn ? `${pct}%` : "off"}</span>
+              <span className="w-4 h-4 rounded-full border border-white/30" style={{ backgroundColor: isOn ? hex : "#404040" }} />
+            </div>
+          </>
+        )}
       </div>
 
       {open && (

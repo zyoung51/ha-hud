@@ -20,6 +20,9 @@ export default function ToggleWidget({ tile, entity, callService, spanStyle }) {
   const activeStyle = isOn ? onStyle : offStyle;
 
   const IconComponent = Icons[tile.icon] || Icons.Power;
+  const w = Number(tile.dimensions?.cols ?? tile.cols ?? 10);
+  const h = Number(tile.dimensions?.rows ?? tile.rows ?? 10);
+  const compact = w < 7 || h < 7;
 
   const activeImage = isOn
     ? (tile.onImage || tile.backgroundImage || tile.offImage)
@@ -46,26 +49,29 @@ export default function ToggleWidget({ tile, entity, callService, spanStyle }) {
     <button
       type="button"
       onClick={handleClick}
+      title={`${tile.name} (${state})`}
       style={{ ...spanStyle, ...imageStyle }}
-      className={`p-4 rounded-2xl text-left flex flex-col justify-between min-h-0 h-full border transition-all duration-300 active:scale-95 cursor-pointer ${
-        activeImage
-          ? isOn
-            ? "border-amber-400/60 text-white shadow-lg"
-            : "border-neutral-800 text-neutral-300"
-          : activeStyle.onBg
+      className={`${compact ? "p-1 rounded-xl items-center justify-center" : "p-4 rounded-2xl text-left justify-between"} flex flex-col min-h-0 h-full border transition-all duration-300 active:scale-95 cursor-pointer ${
+        activeImage ? (isOn ? "border-amber-400/60 text-white shadow-lg" : "border-neutral-800 text-neutral-300") : activeStyle.onBg
       }`}
     >
-      <div className="flex justify-between items-start w-full gap-2">
-        <span className="font-medium text-base leading-snug drop-shadow">{tile.name}</span>
-        <span className={`p-2 rounded-xl shrink-0 backdrop-blur-xs ${activeStyle.iconBg}`}>
-          <IconComponent className="w-5 h-5" />
+      {compact ? (
+        <span className={`p-1.5 rounded-lg backdrop-blur-xs ${activeStyle.iconBg}`}>
+          <IconComponent className="w-4 h-4" />
         </span>
-      </div>
-      <div className="flex items-center justify-between w-full mt-3">
-        <span className="text-xs uppercase tracking-wider opacity-85 font-semibold drop-shadow">
-          {state}
-        </span>
-      </div>
+      ) : (
+        <>
+          <div className="flex justify-between items-start w-full gap-2">
+            <span className="font-medium text-base leading-snug drop-shadow">{tile.name}</span>
+            <span className={`p-2 rounded-xl shrink-0 backdrop-blur-xs ${activeStyle.iconBg}`}>
+              <IconComponent className="w-5 h-5" />
+            </span>
+          </div>
+          <div className="flex items-center justify-between w-full mt-3">
+            <span className="text-xs uppercase tracking-wider opacity-85 font-semibold drop-shadow">{state}</span>
+          </div>
+        </>
+      )}
     </button>
   );
 }
