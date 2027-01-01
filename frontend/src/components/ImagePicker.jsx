@@ -1,7 +1,23 @@
 import { useState, useRef, useEffect } from "react";
 import * as Icons from "lucide-react";
 
-export default function ImagePicker({ label = "Image", value, onChange, images = new Array(), onUploaded }) {
+export default function ImagePicker({ label = "Image", value, onChange, images, onUploaded }) {
+  const [fetchedImages, setFetchedImages] = useState([]);
+  const list = Array.isArray(images) && images.length > 0 ? images : fetchedImages;
+
+  const loadList = async () => {
+    try {
+      const r = await fetch("/api/images");
+      if (r.ok) {
+        const d = await r.json();
+        setFetchedImages(d.images || []);
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (!images || images.length === 0) loadList();
+  }, [images]);
   const [open, setOpen] = useState(false);
   const [customName, setCustomName] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -30,6 +46,7 @@ export default function ImagePicker({ label = "Image", value, onChange, images =
       if (res.ok && data.filename) {
         onChange(data.filename);
         setCustomName("");
+        await loadList();
         if (onUploaded) await onUploaded();
         setOpen(false);
       } else {
@@ -80,7 +97,7 @@ export default function ImagePicker({ label = "Image", value, onChange, images =
               <span>None (Use Color)</span>
             </button>
 
-            {images.map((img) => (
+            {list.map((img) => (
               <button
                 key={img}
                 type="button"

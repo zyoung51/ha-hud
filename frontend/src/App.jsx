@@ -5,6 +5,9 @@ import IconPicker from "./components/IconPicker";
 import ColorPicker from "./components/ColorPicker";
 import ImagePicker from "./components/ImagePicker";
 import HeaderMenu from "./components/HeaderMenu";
+import TileEditModal from "./components/TileEditModal";
+import PanelEditModal from "./components/PanelEditModal";
+import AssetManagerModal from "./components/AssetManagerModal";
 import GridOverlay from "./components/GridOverlay";
 
 const WIDGET_TYPES = Object.keys(WIDGET_REGISTRY);
@@ -27,6 +30,62 @@ export default function App() {
   const [tileCol, setTileCol] = useState("");
   const [tileRow, setTileRow] = useState("");
   const [showGridOverlay, setShowGridOverlay] = useState(false);
+  const [liveTileEdit, setLiveTileEdit] = useState(false);
+  const [editingTileIdx, setEditingTileIdx] = useState(null);
+  const [editingPanelModal, setEditingPanelModal] = useState(false);
+  const [assetManagerOpen, setAssetManagerOpen] = useState(false);
+
+  const handleSavePanelModal = async (payload) => {
+    const res = await fetch("/api/config/panel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      await fetchConfig();
+      setEditingPanelModal(false);
+    }
+  };
+
+  const handleDeletePanelModal = async () => {
+    if (!currentPanel) return;
+    const res = await fetch("/api/config/panel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ panel_id: currentPanel.id, delete: true }),
+    });
+    if (res.ok) {
+      setActivePanelId(null);
+      await fetchConfig();
+      setEditingPanelModal(false);
+    }
+  };
+
+  const handleSaveTileModal = async (updatedTile) => {
+    if (!currentPanel || editingTileIdx === null) return;
+    const res = await fetch("/api/config/tile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ panel_id: currentPanel.id, tile_index: editingTileIdx, tile: updatedTile }),
+    });
+    if (res.ok) {
+      await fetchConfig();
+      setEditingTileIdx(null);
+    }
+  };
+
+  const handleDeleteTileModal = async () => {
+    if (!currentPanel || editingTileIdx === null) return;
+    const res = await fetch("/api/config/tile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ panel_id: currentPanel.id, tile_index: editingTileIdx, tile: null }),
+    });
+    if (res.ok) {
+      await fetchConfig();
+      setEditingTileIdx(null);
+    }
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
   useEffect(() => {
@@ -365,7 +424,7 @@ ${block}`);
             />
             {wsConnected ? "Live" : "Reconnecting"}
           </span>
-            <HeaderMenu showGridOverlay={showGridOverlay} setShowGridOverlay={setShowGridOverlay} isEditing={isEditing} setIsEditing={setIsEditing} />
+            <HeaderMenu showGridOverlay={showGridOverlay} setShowGridOverlay={setShowGridOverlay} liveTileEdit={liveTileEdit} setLiveTileEdit={setLiveTileEdit} onOpenPanelEdit={() => setEditingPanelModal(true)} onOpenAssets={() => setAssetManagerOpen(true)} isEditing={isEditing} setIsEditing={setIsEditing} />
         </div>
 
         {activeAlerts.map((alert, idx) => (
@@ -676,6 +735,38 @@ ${block}`);
                   : {}),
               };
 
+              if (liveTileEdit) {
+                return (
+                  <div
+                    key={`${tile.entityId || tile.name}-${idx}`}
+                    style={spanStyle}
+                    onClickCapture={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setEditingTileIdx(idx);
+                    }}
+                    onPointerDownCapture={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setEditingTileIdx(idx);
+                    }}
+                    className="relative min-h-0 h-full cursor-pointer group rounded-2xl ring-2 ring-dashed ring-sky-400/75 hover:ring-sky-300"
+                  >
+                    <div className="pointer-events-none h-full">
+                      <WidgetComponent
+                        tile={tile}
+                        entity={entity}
+                        entities={entities}
+                        callService={callService}
+                        spanStyle={{}}
+                      />
+                    </div>
+                    <span className="absolute -top-2 -right-2 bg-sky-500 text-neutral-950 p-1 rounded-full shadow-md opacity-90 group-hover:scale-110 transition-transform">
+                      <Icons.Pencil className="w-3 h-3" />
+                    </span>
+                  </div>
+                );
+              }
               return (
                 <WidgetComponent
                   key={`${tile.entityId || tile.name}-${idx}`}
@@ -752,6 +843,30 @@ ${block}`);
           )}
         </div>
       </nav>
+                  {assetManagerOpen && (
+        <AssetManagerModal
+          onClose={() => setAssetManagerOpen(false)}
+          onAssetsChanged={async () => { if (typeof fetchImages === "function") await fetchImages(); await fetchConfig(); }}
+        />
+      )}
+      {editingPanelModal && currentPanel && (
+        <PanelEditModal
+          panel={currentPanel}
+          canDelete={(config?.panels || new Array()).length > 1}
+          onSave={handleSavePanelModal}
+          onDelete={handleDeletePanelModal}
+          onCancel={() => setEditingPanelModal(false)}
+        />
+      )}
+      {liveTileEdit && editingTileIdx !== null && currentPanel?.tiles?.[editingTileIdx] && (
+        <TileEditModal
+          tile={currentPanel.tiles[editingTileIdx]}
+          entityIds={entityIds}
+          onSave={handleSaveTileModal}
+          onDelete={handleDeleteTileModal}
+          onCancel={() => setEditingTileIdx(null)}
+        />
+      )}
     </div>
   );
 }

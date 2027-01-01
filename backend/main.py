@@ -1,3 +1,5 @@
+import io, zipfile
+from fastapi.responses import StreamingResponse
 import re
 import asyncio
 import json
@@ -121,6 +123,177 @@ async def get_raw_config():
     ensure_config_exists()
     with open(DASHBOARD_CONFIG_PATH, "r", encoding="utf-8") as f:
         return {"raw_yaml": f.read()}
+
+
+@app.post("/api/images/bulk")
+async def upload_images_bulk(files: list[UploadFile] = File(...)):
+    os.makedirs(IMAGES_DIR, exist_ok=True)
+    allowed = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+    saved = []
+    for f in files:
+        ext = os.path.splitext(f.filename or "")[1].lower()
+        if ext not in allowed:
+            continue
+        base = os.path.splitext(f.filename or "image")[0]
+        safe_base = re.sub(r"[^a-zA-Z0-9_-]+", "-", base).strip("-").lower() or "image"
+        fn = f"{safe_base}{ext}"
+        with open(os.path.join(IMAGES_DIR, fn), "wb") as out:
+            out.write(await f.read())
+        saved.append(fn)
+    return {"uploaded": saved}
+
+@app.get("/api/images/download")
+async def download_images_zip(files: str = ""):
+    os.makedirs(IMAGES_DIR, exist_ok=True)
+    allowed = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+    requested = {os.path.basename(x.strip()) for x in files.split(",") if x.strip()} if files else None
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for fn in sorted(os.listdir(IMAGES_DIR)):
+            if requested and fn not in requested:
+                continue
+            full = os.path.join(IMAGES_DIR, fn)
+            if os.path.isfile(full) and os.path.splitext(fn)[1].lower() in allowed:
+                zf.write(full, arcname=fn)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/zip",
+        headers={"Content-Disposition": "attachment; filename=ha-hud-assets.zip"},
+    )
+
+class ImageRenamePayload(BaseModel):
+    old_name: str
+    new_name: str
+
+@app.post("/api/images/rename")
+async def rename_image(payload: ImageRenamePayload):
+    old_safe = os.path.basename(payload.old_name)
+    old_path = os.path.join(IMAGES_DIR, old_safe)
+    if not os.path.isfile(old_path):
+        raise HTTPException(status_code=404, detail="Original image not found")
+
+    orig_ext = os.path.splitext(old_safe)[1].lower()
+    raw_base = os.path.splitext(payload.new_name.strip())[0] if payload.new_name.strip().lower().endswith(orig_ext) else payload.new_name.strip()
+    safe_base = re.sub(r"[^a-zA-Z0-9_-]+", "-", raw_base).strip("-").lower()
+    if not safe_base:
+        raise HTTPException(status_code=400, detail="Invalid new filename")
+
+    new_safe = f"{safe_base}{orig_ext}"
+    if new_safe == old_safe:
+        return {"status": "ok", "filename": old_safe, "updated_refs": 0}
+
+    new_path = os.path.join(IMAGES_DIR, new_safe)
+    if os.path.exists(new_path):
+        raise HTTPException(status_code=409, detail="An image with that name already exists")
+
+    os.rename(old_path, new_path)
+
+    ensure_config_exists()
+    with open(DASHBOARD_CONFIG_PATH, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {"panels": []}
+
+    updated_refs = 0
+    for pnl in data.get("panels", []):
+        if pnl.get("backgroundImage") == old_safe:
+            pnl["backgroundImage"] = new_safe
+            updated_refs += 1
+        for tile in pnl.get("tiles", []):
+            for key in ("backgroundImage", "onImage", "offImage"):
+                if tile.get(key) == old_safe:
+                    tile[key] = new_safe
+                    updated_refs += 1
+
+    if updated_refs > 0:
+        with open(DASHBOARD_CONFIG_PATH, "w", encoding="utf-8") as f:
+            yaml.safe_dump(data, f, sort_keys=False, allow_unicode=True)
+
+    return {"status": "ok", "filename": new_safe, "updated_refs": updated_refs}
+
+@app.delete("/api/images/{filename}")
+async def delete_image(filename: str):
+    safe = os.path.basename(filename)
+    full = os.path.join(IMAGES_DIR, safe)
+    if not os.path.isfile(full):
+        raise HTTPException(status_code=404, detail="Image not found")
+    os.remove(full)
+    return {"status": "ok", "deleted": safe}
+
+class PanelUpdatePayload(BaseModel):
+    panel_id: str
+    label: str | None = None
+    icon: str | None = None
+    backgroundImage: str | None = None
+    maxCols: int | None = None
+    maxRows: int | None = None
+    delete: bool = False
+
+@app.post("/api/config/panel")
+async def update_single_panel(payload: PanelUpdatePayload):
+    ensure_config_exists()
+    with open(DASHBOARD_CONFIG_PATH, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {"panels": []}
+
+    panels = data.get("panels", [])
+    idx = next((i for i, pnl in enumerate(panels) if pnl.get("id") == payload.panel_id), None)
+    if idx is None:
+        raise HTTPException(status_code=404, detail="Panel not found")
+
+    if payload.delete:
+        panels.pop(idx)
+    else:
+        pnl = panels[idx]
+        if payload.label is not None and payload.label.strip():
+            pnl["label"] = payload.label.strip()
+        if payload.icon is not None and payload.icon.strip():
+            pnl["icon"] = payload.icon.strip()
+        if payload.backgroundImage:
+            pnl["backgroundImage"] = payload.backgroundImage
+        else:
+            pnl.pop("backgroundImage", None)
+        if payload.maxCols is not None and payload.maxCols > 0:
+            pnl["maxCols"] = int(payload.maxCols)
+        else:
+            pnl.pop("maxCols", None)
+        if payload.maxRows is not None and payload.maxRows > 0:
+            pnl["maxRows"] = int(payload.maxRows)
+        else:
+            pnl.pop("maxRows", None)
+
+    with open(DASHBOARD_CONFIG_PATH, "w", encoding="utf-8") as f:
+        yaml.safe_dump(data, f, sort_keys=False, allow_unicode=True)
+
+    return {"status": "ok"}
+
+class TileUpdatePayload(BaseModel):
+    panel_id: str
+    tile_index: int
+    tile: dict | None = None
+
+
+@app.post("/api/config/tile")
+async def update_single_tile(payload: TileUpdatePayload):
+    ensure_config_exists()
+    with open(DASHBOARD_CONFIG_PATH, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {"panels": []}
+
+    panels = data.get("panels", [])
+    target = next((pnl for pnl in panels if pnl.get("id") == payload.panel_id), None)
+    if target is None or not isinstance(target.get("tiles"), list):
+        raise HTTPException(status_code=404, detail="Panel not found")
+
+    if payload.tile_index < 0 or payload.tile_index >= len(target["tiles"]):
+        raise HTTPException(status_code=400, detail="Invalid tile index")
+
+    if payload.tile is None:
+        target["tiles"].pop(payload.tile_index)
+    else:
+        target["tiles"][payload.tile_index] = payload.tile
+
+    with open(DASHBOARD_CONFIG_PATH, "w", encoding="utf-8") as f:
+        yaml.safe_dump(data, f, sort_keys=False, allow_unicode=True)
+
+    return {"status": "ok"}
 
 
 class RawYamlPayload(BaseModel):
